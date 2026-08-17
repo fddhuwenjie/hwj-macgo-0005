@@ -139,3 +139,26 @@ func TestAssemblerReplayIgnored(t *testing.T) {
 		t.Fatalf("replay not counted: %+v", st)
 	}
 }
+
+func TestAssemblerStatsReflectActiveMessagesAndStoredBytes(t *testing.T) {
+	a := NewAssembler(DefaultConfig())
+
+	if _, err := a.Push(makeFragmentFrame(t, 1, 100, 0, 3, []byte("aa"), 6)); err != nil {
+		t.Fatal(err)
+	}
+	delivered, err := a.Push(makeFragmentFrame(t, 2, 200, 0, 1, []byte("done"), 4))
+	if err != nil || string(delivered) != "done" {
+		t.Fatalf("single-fragment message delivery = %q, err=%v", delivered, err)
+	}
+	if _, err := a.Push(makeFragmentFrame(t, 3, 100, 1, 3, []byte("bb"), 6)); err != nil {
+		t.Fatal(err)
+	}
+
+	stats := a.Stats()
+	if stats.ReceivedFrames != 3 || stats.DeliveredMessages != 1 {
+		t.Fatalf("event counters = %+v", stats)
+	}
+	if stats.InFlight != 1 || stats.MemoryUsed != 4 {
+		t.Fatalf("active-state statistics = %+v, want InFlight=1 MemoryUsed=4", stats)
+	}
+}
