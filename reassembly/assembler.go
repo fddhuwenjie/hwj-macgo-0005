@@ -247,10 +247,6 @@ func (a *Assembler) Stats() Stats {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	s := a.stats
-	s.InFlight = s.ReceivedFrames - s.DeliveredMessages - s.InvalidMessages - s.TimeoutDrops - s.ReplayDrops
-	s.MemoryUsed = 0
-	for _, m := range a.messages {
-		s.MemoryUsed += int(m.totalLen)
-	}
+	s.InFlight = len(a.messages)
 	return s
 }
