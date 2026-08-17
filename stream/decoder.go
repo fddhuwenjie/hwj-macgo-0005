@@ -88,6 +88,7 @@ func (d *Decoder) Push(chunk []byte) ([]*framing.Frame, error) {
 		}
 		frames = append(frames, f)
 		d.buf = d.buf[n:]
+		resyncCount = 0
 	}
 	return frames, nil
 }
