@@ -247,10 +247,13 @@ func (a *Assembler) Stats() Stats {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	s := a.stats
-	s.InFlight = s.ReceivedFrames - s.DeliveredMessages - s.InvalidMessages - s.TimeoutDrops - s.ReplayDrops
+	// Active-state statistics must reflect what is actually stored right now,
+	// not historical frame events or the declared total length. Count the live
+	// messages and sum the bytes they are really holding onto.
+	s.InFlight = len(a.messages)
 	s.MemoryUsed = 0
 	for _, m := range a.messages {
-		s.MemoryUsed += int(m.totalLen)
+		s.MemoryUsed += m.mem
 	}
 	return s
 }
