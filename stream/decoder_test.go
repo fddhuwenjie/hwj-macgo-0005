@@ -89,3 +89,44 @@ func TestDecoderBoundedResyncDoesNotLoseFrames(t *testing.T) {
 		t.Fatalf("good frame lost: %+v", frames)
 	}
 }
+
+func TestDecoderResyncBudgetRestartsAfterValidFrame(t *testing.T) {
+	noise := []byte{0x00, 0x01, 0x02}
+	first := frameBytes(t, 10)
+	second := frameBytes(t, 11)
+	input := make([]byte, 0, len(noise)*2+len(first)+len(second))
+	input = append(input, noise...)
+	input = append(input, first...)
+	input = append(input, noise...)
+	input = append(input, second...)
+
+	d := NewDecoder(WithMaxResync(4))
+	frames, err := d.Push(input)
+	if err != nil {
+		drained, drainErr := d.Push(nil)
+		if drainErr != nil {
+			t.Fatalf("push returned %v and buffered frame could not be read: %v", err, drainErr)
+		}
+		t.Fatalf("independent resync stages shared one budget: err=%v frames=%v drained=%v", err, frameSequences(frames), frameSequences(drained))
+	}
+	if got := frameSequences(frames); len(got) != 2 || got[0] != 10 || got[1] != 11 {
+		t.Fatalf("frames = %v, want [10 11]", got)
+	}
+
+	for _, seq := range []uint16{20, 21} {
+		oneStage := NewDecoder(WithMaxResync(4))
+		chunk := append(append([]byte{}, noise...), frameBytes(t, seq)...)
+		got, pushErr := oneStage.Push(chunk)
+		if pushErr != nil || len(got) != 1 || got[0].Sequence != seq {
+			t.Fatalf("single resync stage for sequence %d failed: frames=%v err=%v", seq, frameSequences(got), pushErr)
+		}
+	}
+}
+
+func frameSequences(frames []*framing.Frame) []uint16 {
+	sequences := make([]uint16, len(frames))
+	for i, frame := range frames {
+		sequences[i] = frame.Sequence
+	}
+	return sequences
+}
