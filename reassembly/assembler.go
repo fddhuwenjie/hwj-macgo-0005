@@ -222,14 +222,8 @@ func (a *Assembler) Push(f *framing.Frame) ([]byte, error) {
 }
 
 func (a *Assembler) cleanupExpired(now time.Time) {
-	latestUpdate := time.Time{}
-	for _, m := range a.messages {
-		if m.lastUpdate.After(latestUpdate) {
-			latestUpdate = m.lastUpdate
-		}
-	}
 	for id, m := range a.messages {
-		if now.Sub(latestUpdate) > a.cfg.Timeout {
+		if now.Sub(m.lastUpdate) > a.cfg.Timeout {
 			delete(a.messages, id)
 			a.stats.MemoryUsed -= m.mem
 			a.stats.TimeoutDrops++
