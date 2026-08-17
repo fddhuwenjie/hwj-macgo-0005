@@ -139,3 +139,29 @@ func TestAssemblerReplayIgnored(t *testing.T) {
 		t.Fatalf("replay not counted: %+v", st)
 	}
 }
+
+func TestAssemblerExpiresMessagesByTheirOwnLastActivity(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	cfg := DefaultConfig()
+	cfg.Now = func() time.Time { return now }
+	cfg.Timeout = 10 * time.Second
+	cfg.MaxInFlight = 2
+	a := NewAssembler(cfg)
+
+	if _, err := a.Push(makeFragmentFrame(t, 1, 100, 0, 2, []byte("a"), 2)); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(9 * time.Second)
+	if _, err := a.Push(makeFragmentFrame(t, 2, 200, 0, 2, []byte("b"), 2)); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(2 * time.Second)
+	if _, err := a.Push(makeFragmentFrame(t, 3, 300, 0, 2, []byte("c"), 2)); err != nil {
+		t.Fatalf("fresh message rejected while an older message was expired: %v; stats=%+v", err, a.Stats())
+	}
+
+	stats := a.Stats()
+	if stats.TimeoutDrops != 1 || stats.InFlight != 2 || stats.MemoryUsed != 2 {
+		t.Fatalf("stats after independent expiry = %+v, want one timeout and two active messages", stats)
+	}
+}
