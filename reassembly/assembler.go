@@ -238,6 +238,10 @@ func (a *Assembler) cleanupExpired(now time.Time) {
 
 func (a *Assembler) invalidate(id uint32, m *message, now time.Time) {
 	delete(a.messages, id)
+	// Release the memory held by the fragments so far. Otherwise an
+	// invalidated message would keep its cache quota reserved and could
+	// cause unrelated messages to be rejected with ErrResourceLimit.
+	a.stats.MemoryUsed -= m.mem
 	a.stats.InvalidMessages++
 	a.invalid[id] = now
 }
