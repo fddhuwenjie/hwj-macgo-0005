@@ -238,7 +238,6 @@ func (a *Assembler) cleanupExpired(now time.Time) {
 
 func (a *Assembler) invalidate(id uint32, m *message, now time.Time) {
 	delete(a.messages, id)
-	a.stats.MemoryUsed -= m.mem
 	a.stats.InvalidMessages++
 	a.invalid[id] = now
 }

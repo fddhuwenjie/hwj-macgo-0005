@@ -139,3 +139,36 @@ func TestAssemblerReplayIgnored(t *testing.T) {
 		t.Fatalf("replay not counted: %+v", st)
 	}
 }
+
+func TestAssemblerConflictReleasesMemoryForAnotherMessage(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.MaxMemory = 6
+	cfg.MaxMessageSize = 16
+	asm := NewAssembler(cfg)
+
+	first := makeFragmentFrame(t, 100, 1001, 0, 2, []byte("abcd"), 6)
+	conflict := makeFragmentFrame(t, 101, 1001, 0, 2, []byte("wxyz"), 6)
+	if _, err := asm.Push(first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := asm.Push(conflict); err != ErrMessageInvalid {
+		t.Fatalf("expected conflicting message to be invalidated, got %v", err)
+	}
+
+	otherFirst := makeFragmentFrame(t, 102, 2002, 0, 2, []byte("abc"), 6)
+	otherLast := makeFragmentFrame(t, 103, 2002, 1, 2, []byte("def"), 6)
+	if _, err := asm.Push(otherFirst); err != nil {
+		t.Fatalf("unrelated message rejected after conflict cleanup: %v; stats=%+v", err, asm.Stats())
+	}
+	message, err := asm.Push(otherLast)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(message) != "abcdef" {
+		t.Fatalf("unexpected assembled payload %q", message)
+	}
+	stats := asm.Stats()
+	if stats.MemoryUsed != 0 || stats.InFlight != 0 || stats.InvalidMessages != 1 || stats.DeliveredMessages != 1 {
+		t.Fatalf("resource accounting did not recover: %+v", stats)
+	}
+}
