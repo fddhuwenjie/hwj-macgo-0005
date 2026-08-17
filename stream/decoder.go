@@ -42,11 +42,11 @@ func (d *Decoder) Push(chunk []byte) ([]*framing.Frame, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if len(d.buf) == 0 {
-		d.buf = chunk
-	} else {
-		d.buf = append(d.buf, chunk...)
-	}
+	// Append the chunk into a decoder-owned buffer. Never alias the caller's
+	// slice: a caller that reuses the same receive buffer for the next read
+	// would otherwise overwrite a partial frame retained here between pushes,
+	// so a frame split across two reads could never complete.
+	d.buf = append(d.buf, chunk...)
 	var frames []*framing.Frame
 	resyncCount := 0
 
