@@ -178,8 +178,7 @@ func decodeTLVs(data []byte) ([]TLV, error) {
 		if len(data) < 3+l {
 			return nil, ErrBadTLV
 		}
-		val := make([]byte, l)
-		copy(val, data[3:3+l])
+		val := data[3 : 3+l]
 		if isKnownType(t) {
 			if seen[t] {
 				return nil, fmt.Errorf("%w: type 0x%02x", ErrDuplicateTLV, t)

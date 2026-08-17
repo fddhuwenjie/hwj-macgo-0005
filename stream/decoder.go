@@ -42,7 +42,11 @@ func (d *Decoder) Push(chunk []byte) ([]*framing.Frame, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	d.buf = append(d.buf, chunk...)
+	if len(d.buf) == 0 {
+		d.buf = chunk
+	} else {
+		d.buf = append(d.buf, chunk...)
+	}
 	var frames []*framing.Frame
 	resyncCount := 0
 
